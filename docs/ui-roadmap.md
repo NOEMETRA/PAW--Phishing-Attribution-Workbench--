@@ -66,6 +66,42 @@ tra un indizio URL e la parte MIME, esporre «fonte non risolta» e completare
 il collegamento lato evidenze come attività separata. Non dedurre la posizione
 dal solo hostname né trasformare un puntatore JSON in lettura di file arbitrari.
 
+## Sentinel: storico della campagna, non stato del job
+
+Sentinel riguarda le osservazioni sulla campagna nel tempo. Lo stato di una
+campagna, quello di un job di analisi e l’integrità di un fascicolo sono tre
+cose distinte.
+
+- Su `main` (`47543dd`) ci sono storage SQLite, consultazione dei dati salvati,
+  controlli locali di integrità e un collector HTTP per istanza. Non c’è un
+  servizio persistente gestito da `monitor start/stop`. Il
+  [contratto Sentinel](sentinel-module-audit.md) documenta i limiti.
+- La [PR #197](https://github.com/NOEMETRA/PAW--Phishing-Attribution-Workbench--/pull/197)
+  è aperta. Al commit `2855074` aggiunge il collector Linux in primo piano,
+  cronologia e avvisi con esiti di presa visione e consegna distinti. Le
+  [prove Linux](https://github.com/NOEMETRA/PAW--Phishing-Attribution-Workbench--/actions/runs/44914270554)
+  coprono fixture locali; non qualificano il monitoraggio di siti pubblici.
+  Il supporto Windows del pacchetto offline non equivale al supporto Windows
+  del collector. Né il branch UI né la PR espongono una vista Sentinel.
+- Prima della vista **Campagna**, confrontare e conciliare le modifiche
+  sovrapposte ad API, JavaScript e packaging. Riconfermare i contratti del
+  dossier, degli export e del MCP sulla base scelta. Non è un prerequisito
+  per la Fase 1 del dossier e questo piano non dispone il merge della PR.
+
+La prima vista Campagna è **in sola lettura**, a partire dal fascicolo:
+campagna associata, controlli salvati, eventi e riferimento all’osservazione
+che li sostiene. Un cambio di digest riguarda contenuti confrontabili, non
+l’identità di chi gestisce il sito. Tenere distinti errore di trasporto,
+esito HTTP, nessun dato, archivio inaccessibile e stato del servizio ignoto.
+Un riferimento non più disponibile va dichiarato, non ricostruito.
+
+**Accettazione:** una campagna sintetica con due controlli confrontabili, un
+errore di trasporto e un avviso si apre dal fascicolo e rimanda al controllo
+corretto. Se manca il controllo, il dato è dichiarato non disponibile. La
+consultazione non invia richieste a siti, non crea o modifica lo storage e
+non altera i byte del fascicolo. Niente pulsanti di avvio, screenshot,
+Canary o notifiche nella prima vista.
+
 ## AI / MCP: estensione, non prerequisito
 
 Il [MCP locale](evidence-mcp.md) resta in sola lettura e restituisce indizi
