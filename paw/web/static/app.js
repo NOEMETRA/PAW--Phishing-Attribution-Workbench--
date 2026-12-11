@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const state = {file:null, job:null, case:null, offset:0, poll:0, busy:false, jobsBusy:false};
-const labels = {queued:'In coda',running:'In corso',completed:'Completata',failed:'Fallita',timed_out:'Tempo esaurito',cancelled:'Annullata',resource_limited:'Limite risorse',interrupted:'Interrotta',incomplete:'Incompleta',partial:'Parziale',skipped:'Escluso',not_evaluated:'Non valutato',parsed_unverified:'Letto, non verificato',reported_only:'Dichiarato negli header',unavailable:'Non disponibile',verified:'Verificata',available:'Disponibile'};
+const labels = {queued:'In coda',running:'In corso',completed:'Completata',failed:'Fallita',timed_out:'Tempo esaurito',cancelled:'Annullata',resource_limited:'Limite risorse',interrupted:'Interrotta',incomplete:'Incompleta',partial:'Parziale',skipped:'Escluso',not_evaluated:'Non valutato',parsed_unverified:'Letto, non verificato',observed_unverified:'Osservato, non verificato',reported_only:'Dichiarato negli header',unavailable:'Non disponibile',verified:'Verificata',available:'Disponibile'};
 const stages = {imports:'Preparazione del motore',mime_parsing:'Struttura MIME',ingest:'Conservazione originale',deobfuscation:'Contenuto e link',detonation:'Detonazione',attachment_metadata:'Metadati allegati',headers_authentication:'Header e autenticazione',ip_enrichment:'Arricchimento IP',domain_enrichment:'Arricchimento domini',scoring:'Valutazione',reports:'Report',exports:'Pacchetto evidenze',evidence_seal:'Sigillatura evidenze',completed:'Esecuzione terminata'};
 const active = job => job && ['queued','running'].includes(job.status);
 function el(tag, className, text){ const n=document.createElement(tag); if(className)n.className=className; if(text!==undefined)n.textContent=String(text); return n; }
@@ -95,12 +95,23 @@ function renderJob(){
 }
 function renderAuthentication(authentication){
   const auth=$('authentication-list');auth.replaceChildren();
+  const records=Array.isArray(authentication?.reported_records)?authentication.reported_records:[];
   for(const method of ['spf','dkim','dmarc','arc']){
-    const row=el('div','coverage-row'),check=el('span');const verification=authentication?.[method]?.verification;
-    check.append(badge(verification?.status||'not_evaluated'));
-    if(verification?.result)check.append(el('span','badge '+(verification.result==='pass'?'verified':verification.result==='fail'?'failed':'not_evaluated'),'Esito: '+verification.result));
-    row.append(el('span','',method.toUpperCase()),check);auth.append(row);
+    const row=el('div','auth-evidence-row'),claimed=el('div'),checked=el('div');
+    const verification=authentication?.[method]?.verification;
+    const claims=records.flatMap(record=>Array.isArray(record?.methods)
+      ?record.methods.filter(item=>item?.method===method&&typeof item.result==='string')
+        .map(item=>el('span','claim-value',item.result))
+      :[]);
+    claimed.append(el('small','','Riportato negli header'));
+    if(claims.length)claimed.append(...claims);
+    else claimed.append(el('span','muted','Nessun esito riportato'));
+    checked.append(el('small','','Verifica PAW'),badge(verification?.status||'not_evaluated'));
+    if(verification?.result&&verification.status!=='not_evaluated')
+      checked.append(el('span','badge '+(verification.result==='pass'?'verified':verification.result==='fail'?'failed':'not_evaluated'),'Esito: '+verification.result));
+    row.append(el('strong','auth-method',method.toUpperCase()),claimed,checked);auth.append(row);
   }
+  if(records.length>1)auth.append(el('p','muted auth-note','Più header presenti. PAW non presume che provengano da un ricevente fidato.'));
 }
 $('cancel-job').addEventListener('click',async()=>{if(!state.job)return;const id=state.job.analysis_id;$('cancel-job').disabled=true;try{const job=await post('/api/analysis/'+encodeURIComponent(id)+'/cancel');if(state.job?.analysis_id===id){state.job={...job,analysis_id:id};renderJob();}}catch(error){notice(error.message);if(state.job?.analysis_id===id)$('cancel-job').disabled=false;}});
 $('open-partial').addEventListener('click',()=>{const item=state.job?.partial_cases?.[0];if(item)openCase(item.case_id,true).catch(error=>notice(error.message));});
@@ -112,19 +123,40 @@ async function openCase(id,keepJob=false){
   state.case=data;$('verify-case').disabled=false;$('intake-view').hidden=true;$('case-view').hidden=false;if(!keepJob)$('job-view').hidden=true;
   $('case-id').textContent=id;$('case-title').textContent=data.email?.subject||'Evidenze del caso';$('case-status').textContent=labels[data.status]||data.status;
   $('case-scope').textContent=data.execution?.no_egress?'Analisi locale offline':(data.execution?.scope||'Ambito non disponibile');
-  $('case-decision').textContent=({Inconclusive:'Inconclusiva',Benign:'Basso rischio',Suspicious:'Sospetta',Malicious:'Elevato rischio'})[data.score?.decision]||data.score?.decision||'Non disponibile';
-  $('case-score').textContent=Number.isFinite(data.score?.score)?`Indice euristico ${data.score.score.toFixed(2)} · non una probabilità`:'Indice non disponibile';
-  $('case-coverage').textContent=labels[data.execution?.assessment_status||data.score?.assessment_status]||'Non disponibile';
+  const assessment=data.execution?.assessment_status??data.assessment_status;
+  $('case-coverage').textContent=labels[assessment]||'Non disponibile';
   $('case-integrity').textContent='Da verificare';$('integrity-description').textContent='Coerenza dei file, distinta dall’origine.';
   $('case-caution').textContent=data.status==='completed'?'Esecuzione terminata. Verifiche mancanti e metadati degli allegati non dimostrano l’assenza di phishing o malware.':'Caso incompleto: le evidenze conservate non costituiscono un’analisi conclusa.';
   if(Object.keys(data.artifact_errors||{}).length)$('case-caution').textContent+=' Alcuni artefatti non sono leggibili; dettagli nei dati strutturati.';
   const writing=['queued','running'].includes(data.status);$('verify-case').disabled=writing;
   $('export-case').setAttribute('aria-disabled',String(writing));$('export-case').href=writing?'#':'/api/export/'+encodeURIComponent(id);
   const coverage=$('coverage-list');coverage.replaceChildren();
-  for(const [name,value] of Object.entries(data.coverage?.stages||{})){const row=el('div','coverage-row');const label=el('span','',stages[name]||({header_parsing:'Parsing header',received_path:'Catena Received',network_enrichment:'Arricchimento di rete'})[name]||name);if(value.reason)label.append(el('small','',value.reason));row.append(label,badge(value.status));coverage.append(row);}
+  const controlNames={header_parsing:'Lettura degli header',received_path:'Catena Received',
+    network_enrichment:'Arricchimento di rete',header_inventory:'Inventario degli header',
+    mime_header_inventory:'Header delle parti MIME',mime_body_evidence:'Contenuto delle parti MIME',
+    url_sources:'Fonti dei link',mime_cids:'Riferimenti alle parti inline',
+    html_observations:'Osservazioni HTML',manifest_signing:'Firma del manifesto',
+    url_interpretation:'Interpretazione dei link',reply_to_comparison:'Confronto Reply-To',
+    unicode_domain:'Dominio Unicode',display_brand_comparison:'Marchio nel nome visualizzato',
+    domain_brand_comparison:'Marchio nel dominio',tld_comparison:'Confronto del TLD',
+    domain_age:'Età del dominio',received_timing:'Tempi tra i relay',
+    campaign_correlation:'Correlazione tra casi',stix_export:'Export STIX',abuse_formats:'Report per abusi'};
+  const limitations=[], completed=[];
+  for(const [name,value] of Object.entries(data.coverage?.stages||{})){
+    const row=el('div','coverage-row'),label=el('span','',stages[name]||controlNames[name]||name);
+    if(value?.reason)label.append(el('small','',value.reason));
+    row.append(label,badge(value?.status));
+    (['completed','verified'].includes(value?.status)?completed:limitations).push(row);
+  }
+  if(limitations.length)coverage.append(...limitations);
+  if(completed.length){
+    const details=el('details','completed-controls');
+    details.append(el('summary','','Controlli completati ('+completed.length+')'),...completed);
+    coverage.append(details);
+  }
   if(!coverage.childNodes.length)coverage.append(el('p','muted','Copertura non disponibile.'));
   const facts=$('origin-details');facts.replaceChildren();
-  for(const [name,value] of [['From dichiarato',data.email?.from],['IP candidato',data.origin?.ip],['Dominio From',data.authentication?.from_domain],['Fonte',data.origin?.source],['Origine verificata',data.origin?.verified===true?'Sì':'Non verificata']])facts.append(el('dt','',name),el('dd','mono',value||'Non disponibile'));
+  for(const [name,value] of [['From dichiarato',data.email?.from],['IP candidato',data.origin?.ip],['Dominio From',data.authentication?.from_domain],['Fonte dell’IP candidato',data.origin?.ip?data.origin.source:null],['Origine verificata',data.origin?.verified===true?'Sì':'Non verificata']])facts.append(el('dt','',name),el('dd','mono',value||'Non disponibile'));
   renderAuthentication(data.authentication);
   const attachments=$('attachment-list');attachments.replaceChildren();
   for(const item of Array.isArray(data.attachments)?data.attachments:[]){const article=el('article','attachment');article.append(el('h3','',item.filename),el('p','muted',`${item.size} byte · ${item.declared_mime||item.mime||'Tipo dichiarato sconosciuto'}`),el('code','mono','SHA-256 '+(item.sha256||'Non disponibile')),el('p','muted','Malware / macro: non valutati'),el('code','mono',item.evidence_path||'Percorso evidenza non disponibile'));attachments.append(article);}

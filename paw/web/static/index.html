@@ -38,12 +38,37 @@
   <section id="case-view" hidden>
     <div class="page-heading"><div><p class="eyebrow">DOSSIER EMAIL</p><h1 id="case-title">Evidenze del caso</h1><p id="case-id" class="subtitle mono"></p></div><div class="case-actions"><button class="secondary" id="verify-case">Verifica evidenze</button><a id="export-case" class="primary" href="#">Esporta ZIP <span>↗</span></a></div></div>
     <div id="case-caution" class="caution"></div>
-    <div class="summary-grid"><article class="panel summary-card"><span>Esito dell’esecuzione</span><strong id="case-status"></strong><small id="case-scope"></small></article><article class="panel summary-card"><span>Valutazione</span><strong id="case-decision"></strong><small id="case-score"></small></article><article class="panel summary-card"><span>Copertura</span><strong id="case-coverage"></strong><small>Le verifiche mancanti restano visibili.</small></article><article class="panel summary-card"><span>Integrità locale</span><strong id="case-integrity">Da verificare</strong><small id="integrity-description">Coerenza dei file, distinta dall’origine.</small></article></div>
-    <div class="tabs" role="tablist" aria-label="Sezioni del caso"><button role="tab" aria-selected="true" aria-controls="overview-tab" id="overview-button" data-tab="overview" tabindex="0">Panoramica</button><button role="tab" aria-selected="false" aria-controls="attachments-tab" id="attachments-button" data-tab="attachments" tabindex="-1">Allegati</button><button role="tab" aria-selected="false" aria-controls="report-tab" id="report-button" data-tab="report" tabindex="-1">Report</button><button role="tab" aria-selected="false" aria-controls="data-tab" id="data-button" data-tab="data" tabindex="-1">Dati strutturati</button></div>
-    <div id="overview-tab" class="tab-content" role="tabpanel" aria-labelledby="overview-button"><div class="detail-grid"><section class="panel"><div class="panel-title"><h2>Controlli e copertura</h2><span class="outline-tag">OSSERVAZIONI</span></div><div id="coverage-list"></div></section><section class="panel"><div class="panel-title"><h2>Origine e autenticazione</h2></div><dl id="origin-details" class="facts"></dl><p class="method-note">La catena Received fornisce candidati. Non identifica da sola il mittente originale o l’autore dell’attacco.</p><div id="authentication-list"></div></section></div></div>
+    <div class="summary-grid dossier-summary">
+      <article class="panel summary-card"><span>Elaborazione</span><strong id="case-status"></strong><small id="case-scope"></small></article>
+      <article class="panel summary-card"><span>Copertura dei controlli</span><strong id="case-coverage"></strong><small>La copertura non è un giudizio sul messaggio.</small></article>
+      <article class="panel summary-card"><span>Integrità locale</span><strong id="case-integrity">Da verificare</strong><small id="integrity-description">Coerenza dei file, distinta dall’origine.</small></article>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Sezioni del caso"><button role="tab" aria-selected="true" aria-controls="overview-tab" id="overview-button" data-tab="overview" tabindex="0">Evidenze</button><button role="tab" aria-selected="false" aria-controls="attachments-tab" id="attachments-button" data-tab="attachments" tabindex="-1">Allegati</button><button role="tab" aria-selected="false" aria-controls="report-tab" id="report-button" data-tab="report" tabindex="-1">Report originali</button><button role="tab" aria-selected="false" aria-controls="data-tab" id="data-button" data-tab="data" tabindex="-1">Dati strutturati</button></div>
+    <div id="overview-tab" class="tab-content" role="tabpanel" aria-labelledby="overview-button">
+      <div class="dossier-grid">
+        <section class="panel dossier-auth" aria-labelledby="auth-heading">
+          <div class="panel-title"><div><p class="eyebrow">01 / AUTENTICAZIONE</p><h2 id="auth-heading">Dichiarazioni e verifiche</h2></div></div>
+          <p class="muted dossier-explainer">Un risultato scritto negli header non è una verifica eseguita da PAW.</p>
+          <div id="authentication-list"></div>
+        </section>
+        <section class="panel dossier-origin" aria-labelledby="origin-heading">
+          <div class="panel-title"><div><p class="eyebrow">02 / PROVENIENZA</p><h2 id="origin-heading">Origine osservata</h2></div></div>
+          <dl id="origin-details" class="facts"></dl>
+          <p class="method-note">Un candidato nella catena Received non identifica da solo il mittente originale.</p>
+        </section>
+        <section class="panel dossier-coverage" aria-labelledby="coverage-heading">
+          <div class="panel-title"><div><p class="eyebrow">03 / COPERTURA</p><h2 id="coverage-heading">Controlli e limiti</h2></div></div>
+          <div id="coverage-list"></div>
+        </section>
+      </div>
+      <aside class="panel ai-boundary" aria-labelledby="interpretation-heading">
+        <div><p class="eyebrow">04 / INTERPRETAZIONE ESTERNA</p><h2 id="interpretation-heading">Nessun giudizio AI in questa schermata</h2></div>
+        <p class="muted">L’analisi mostra le evidenze. Questa interfaccia non invia il caso a un modello e non dichiara che il messaggio sia phishing o legittimo.</p>
+      </aside>
+    </div>
     <div id="attachments-tab" class="tab-content panel" role="tabpanel" aria-labelledby="attachments-button" hidden><div class="panel-title"><h2>Allegati conservati</h2></div><p class="muted">Hash e metadati. Analisi malware e macro non effettuata.</p><div id="attachment-list"></div></div>
-    <div id="report-tab" class="tab-content panel" role="tabpanel" aria-labelledby="report-button" hidden><div class="panel-title"><h2>Report dell’analisi</h2><select id="report-kind" aria-label="Tipo di report"><option value="executive_report">Sintesi</option><option value="technical_report">Tecnico</option></select></div><pre id="report-content" class="report-text"></pre></div>
-    <div id="data-tab" class="tab-content panel" role="tabpanel" aria-labelledby="data-button" hidden><div class="panel-title"><h2>Dati strutturati del caso</h2></div><p class="muted">Contenuti visualizzati come testo. I link rilevati non vengono aperti.</p><pre id="case-data" class="raw-log"></pre></div>
+    <div id="report-tab" class="tab-content panel" role="tabpanel" aria-labelledby="report-button" hidden><div class="panel-title"><h2>Report dell’analisi</h2><select id="report-kind" aria-label="Tipo di report"><option value="executive_report">Sintesi</option><option value="technical_report">Tecnico</option></select></div><p class="muted archive-note">Artefatti originali: possono contenere il precedente indice euristico. Non rappresentano un giudizio AI.</p><pre id="report-content" class="report-text"></pre></div>
+    <div id="data-tab" class="tab-content panel" role="tabpanel" aria-labelledby="data-button" hidden><div class="panel-title"><h2>Dati strutturati del caso</h2></div><p class="muted">Risposta originale dell’API, visualizzata come testo. Può includere campi storici del motore; nessun link viene aperto.</p><pre id="case-data" class="raw-log"></pre></div>
   </section>
   <section class="panel history-panel"><div class="section-header"><div><p class="eyebrow">CRONOLOGIA</p><h2>Job recenti</h2></div><button class="text-button" id="refresh-jobs">Aggiorna</button></div><div id="job-list"><p class="muted">Caricamento…</p></div></section>
   <footer class="page-footer"><span>PAW · evidenze, limiti, provenienza</span><span>Offline applicativo · isolamento OS non attestato</span></footer>

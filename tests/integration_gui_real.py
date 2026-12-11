@@ -45,7 +45,8 @@ with (data/'server.log').open('wb') as log:
             else: raise AssertionError('Cross-origin/host request accepted')
         checks.append({'flow':'Loopback launcher and actual HTTP Host/Origin rejection','status':'passed'})
         with sync_playwright() as p:
-            browser=p.chromium.launch(headless=True,args=['--disable-background-networking','--disable-sync'])
+            browser=p.chromium.launch(headless=True, executable_path=os.environ.get('PAW_TEST_CHROMIUM'),
+                                      args=['--disable-background-networking','--disable-sync'])
             context=browser.new_context(viewport={'width':1440,'height':1050},accept_downloads=True)
             page=context.new_page()
             page.on('pageerror',lambda error:errors.append(str(error)))
@@ -60,6 +61,8 @@ with (data/'server.log').open('wb') as log:
             expect(page.locator('#case-status')).to_have_text('Completata')
             expect(page.locator('#case-scope')).to_have_text('Analisi locale offline')
             expect(page.locator('#case-coverage')).to_have_text('Parziale')
+            expect(page.locator('#case-score, #case-decision')).to_have_count(0)
+            expect(page.locator('#interpretation-heading')).to_have_text('Nessun giudizio AI in questa schermata')
             expect(page.locator('#job-timeline li')).not_to_have_count(0)
             case_id=page.locator('#case-id').inner_text()
             execution=json.loads((data/'cases'/case_id/'execution.json').read_text())
@@ -104,6 +107,7 @@ with (data/'server.log').open('wb') as log:
             email['From']='Sender <sender@example.invalid>'
             email['To']='Recipient <recipient@example.invalid>'
             email['Subject']='<img src="https://email-content.invalid/pixel" onerror="window.pawAttack=1">'
+            email['Authentication-Results']='mx.example.invalid; dkim=pass header.d=example.invalid'
             email.set_content('Controlled hostile-content regression, not an original mailbox email.')
             email.add_alternative('<html><img src="https://email-content.invalid/pixel"><script>window.pawAttack=1</script></html>',subtype='html')
             email.add_attachment(b'Actual preserved attachment bytes',maintype='application',subtype='octet-stream',filename='<img src=x onerror=window.pawAttack=1>.pdf')
@@ -111,6 +115,11 @@ with (data/'server.log').open('wb') as log:
             page.locator('#email-file').set_input_files({'name':'<img src=x onerror=window.pawAttack=1>.eml','mimeType':'message/rfc822','buffer':email.as_bytes()})
             page.locator('#start-analysis').click()
             expect(page.locator('#case-view')).to_be_visible(timeout=45000)
+            dkim_row=page.locator('.auth-evidence-row').filter(has=page.get_by_text('DKIM',exact=True))
+            expect(dkim_row.locator('.claim-value')).to_have_text('pass')
+            expect(dkim_row).to_contain_text('Non valutato')
+            expect(dkim_row.locator('.verified')).to_have_count(0)
+            checks.append({'flow':'Reported DKIM pass stays separate from a real PAW verification; no score in the case overview','status':'passed'})
             page.locator('#attachments-button').click()
             expect(page.locator('#attachment-list')).to_contain_text('<img src=x')
             assert page.locator('img').count()==0 and page.evaluate('window.pawAttack') is None
