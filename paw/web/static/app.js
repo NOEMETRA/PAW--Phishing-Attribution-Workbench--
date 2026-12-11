@@ -113,6 +113,46 @@ function renderAuthentication(authentication){
   }
   if(records.length>1)auth.append(el('p','muted auth-note','Più header presenti. PAW non presume che provengano da un ricevente fidato.'));
 }
+const observationLabels={
+  urgency_phrase:'Formulazione urgente',account_or_payment_phrase:'Frase su account o pagamenti',
+  reference_or_support_pattern:'Schema di riferimento o assistenza',mixed_language_terms:'Termini in più lingue',
+  sender_address_pattern:'Schema nell’indirizzo mittente',ip_in_url:'Indirizzo IP nel link',
+  non_standard_port:'Porta non standard',long_path:'Percorso lungo',many_parameters:'Molti parametri',
+  userinfo_in_url:'Informazioni utente nel link',hostname_visual_confusable:'Nome host visivamente simile'
+};
+const observationStatus={
+  no_matches:'Nessuna corrispondenza con le regole disponibili.',
+  not_evaluated:'Indizi non valutati in questo caso.',
+  unavailable:'Dati per questi indizi non disponibili.',
+  partial:'Controllo parziale. Potrebbero mancare osservazioni.'
+};
+function renderObservations(observations){
+  for(const [family,id] of [['content','content-observations'],['urls','url-observations']]){
+    const target=$(id);target.replaceChildren();
+    const group=observations?.schema==='paw-observations/v1'?observations[family]:null;
+    const items=Array.isArray(group?.items)?group.items:[];
+    const status=group?.status||'unavailable';
+    if(status!=='observed')target.append(el('p','muted observation-status',observationStatus[status]||observationStatus.unavailable));
+    const list=el('ul','observation-list');
+    for(const item of items){
+      if(!item||!Object.hasOwn(observationLabels,item.type))continue;
+      const row=el('li');
+      const heading=el('strong','',observationLabels[item.type]);
+      row.append(heading);
+      if(family==='content'&&Number.isSafeInteger(item.count)){
+        row.append(el('span','observation-count',item.count+' '+(item.count===1?'corrispondenza':'corrispondenze')));
+        if(Array.isArray(item.markers)&&item.markers.length)row.append(el('p','muted',item.markers.join(' · ')));
+      }else if(item.host)row.append(el('p','mono observation-host',item.host));
+      if(item.ref){
+        const source=el('details','observation-source');
+        source.append(el('summary','','Riferimento alla fonte'),el('code','mono',item.ref));row.append(source);
+      }
+      list.append(row);
+    }
+    if(list.childNodes.length)target.append(list);
+    if(group?.truncated)target.append(el('p','muted observation-status','Elenco limitato per dimensione.'));
+  }
+}
 $('cancel-job').addEventListener('click',async()=>{if(!state.job)return;const id=state.job.analysis_id;$('cancel-job').disabled=true;try{const job=await post('/api/analysis/'+encodeURIComponent(id)+'/cancel');if(state.job?.analysis_id===id){state.job={...job,analysis_id:id};renderJob();}}catch(error){notice(error.message);if(state.job?.analysis_id===id)$('cancel-job').disabled=false;}});
 $('open-partial').addEventListener('click',()=>{const item=state.job?.partial_cases?.[0];if(item)openCase(item.case_id,true).catch(error=>notice(error.message));});
 $('show-log').addEventListener('click',async()=>{if(!state.job)return;const id=state.job.analysis_id;try{const log=await api('/api/analysis/'+encodeURIComponent(id)+'/log');if(state.job?.analysis_id!==id)return;$('job-log').textContent=(log.truncated?'Ultimi 64 KiB del log.\n\n':'')+log.text;$('job-log').hidden=false;}catch(error){notice(error.message);}});
@@ -158,6 +198,7 @@ async function openCase(id,keepJob=false){
   const facts=$('origin-details');facts.replaceChildren();
   for(const [name,value] of [['From dichiarato',data.email?.from],['IP candidato',data.origin?.ip],['Dominio From',data.authentication?.from_domain],['Fonte dell’IP candidato',data.origin?.ip?data.origin.source:null],['Origine verificata',data.origin?.verified===true?'Sì':'Non verificata']])facts.append(el('dt','',name),el('dd','mono',value||'Non disponibile'));
   renderAuthentication(data.authentication);
+  renderObservations(data.observations);
   const attachments=$('attachment-list');attachments.replaceChildren();
   for(const item of Array.isArray(data.attachments)?data.attachments:[]){const article=el('article','attachment');article.append(el('h3','',item.filename),el('p','muted',`${item.size} byte · ${item.declared_mime||item.mime||'Tipo dichiarato sconosciuto'}`),el('code','mono','SHA-256 '+(item.sha256||'Non disponibile')),el('p','muted','Malware / macro: non valutati'),el('code','mono',item.evidence_path||'Percorso evidenza non disponibile'));attachments.append(article);}
   if(!attachments.childNodes.length)attachments.append(el('p','muted',Array.isArray(data.attachments)?'Nessun allegato rilevato.':'Inventario allegati non disponibile.'));

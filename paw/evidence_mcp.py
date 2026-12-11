@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 import httpx
 from mcp.server.fastmcp import FastMCP
 
+from .core.case_observations import minimize_observations
+
 CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 DNS_NAME = re.compile(r"[A-Za-z0-9.-]{1,253}\Z")
 HASH = re.compile(r"[a-fA-F0-9]{64}\Z")
@@ -87,6 +89,7 @@ def project(case):
                       "reason": text(obj(value).get("reason"))}
                      for key, value in list(coverage.items())[:64]],
         "controls_total": len(coverage),
+        "observations": minimize_observations(case.get("observations")),
         "url_observations": [
             {"ref": f"url_evidence.json#/{index}", "host": host(obj(item).get("url")),
              "provenance": text(obj(item).get("provenance"), 48),

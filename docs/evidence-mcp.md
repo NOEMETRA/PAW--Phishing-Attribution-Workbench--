@@ -29,6 +29,13 @@ case. The MCP client may transmit what it receives to its model provider.
 - Execution state, recorded no-egress setting, controls and coverage reasons.
 - Authentication header claims and independent PAW checks in separate fields.
 - URL host observations, without paths or query strings.
+- A typed observations view shared with the case UI: content rule categories,
+  allowlisted rule terms and counts; structural URL indicators with host only.
+  Each entry points to its source artifact and JSON pointer. Missing,
+  not evaluated, no matches and partial are distinct states. A match can occur
+  in legitimate mail, and English-oriented rules do not cover every language.
+  Matched message strings, hidden URLs, old auxiliary scores and action
+  recommendations are not forwarded.
 - Attachment size, declared MIME type and SHA-256 where recorded, without
   filenames or attachment bytes.
 - Artifact references, coverage limits and capped collection sizes.
@@ -39,7 +46,7 @@ should cite artifact references, distinguish observations from inferences,
 and be able to answer **insufficient evidence**. This minimized view deliberately
 omits message bodies; it is not sufficient for every phishing assessment.
 
-The new case screen has no heuristic verdict or score. Historical score files,
+The new case screen has no heuristic verdict or score. Surfacing observations does not change score calculation or thresholds. Historical score files,
 API fields, reports and sealed ZIP exports are unchanged for compatibility.
 Removing score generation is a separate CLI/API/report migration and must
 not rewrite existing seals. No classifier performance is claimed.

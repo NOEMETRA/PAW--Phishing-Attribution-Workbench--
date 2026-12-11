@@ -108,7 +108,7 @@ with (data/'server.log').open('wb') as log:
             email['To']='Recipient <recipient@example.invalid>'
             email['Subject']='<img src="https://email-content.invalid/pixel" onerror="window.pawAttack=1">'
             email['Authentication-Results']='mx.example.invalid; dkim=pass header.d=example.invalid'
-            email.set_content('Controlled hostile-content regression, not an original mailbox email.')
+            email.set_content('Important: controlled regression. URL https://192.0.2.45/private-path?fixture=secret')
             email.add_alternative('<html><img src="https://email-content.invalid/pixel"><script>window.pawAttack=1</script></html>',subtype='html')
             email.add_attachment(b'Actual preserved attachment bytes',maintype='application',subtype='octet-stream',filename='<img src=x onerror=window.pawAttack=1>.pdf')
             page.locator('#new-analysis').click()
@@ -119,6 +119,12 @@ with (data/'server.log').open('wb') as log:
             expect(dkim_row.locator('.claim-value')).to_have_text('pass')
             expect(dkim_row).to_contain_text('Non valutato')
             expect(dkim_row.locator('.verified')).to_have_count(0)
+            expect(page.locator('#content-observations')).to_contain_text('Formulazione urgente')
+            expect(page.locator('#url-observations')).to_contain_text('192.0.2.45')
+            expect(page.locator('#url-observations')).not_to_contain_text('private-path')
+            page.locator('#url-observations summary').first.click()
+            expect(page.locator('#url-observations code').first).to_contain_text('suspicion_indicators')
+            checks.append({'flow':'Typed content and link observations with source references, no raw URL in evidence panel','status':'passed'})
             checks.append({'flow':'Reported DKIM pass stays separate from a real PAW verification; no score in the case overview','status':'passed'})
             page.locator('#attachments-button').click()
             expect(page.locator('#attachment-list')).to_contain_text('<img src=x')

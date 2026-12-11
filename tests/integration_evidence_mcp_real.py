@@ -19,7 +19,8 @@ MESSAGE = (
     b"To: Receiver <receiver@example.invalid>\r\n"
     b"Subject: PAW synthetic evidence case\r\n"
     b"Authentication-Results: mx.example.invalid; dkim=pass header.d=example.invalid\r\n"
-    b"\r\nThis is a synthetic message. URL: https://example.invalid/path?synthetic=only\r\n"
+    b"\r\nImportant: synthetic reference 456789. URL: https://example.invalid/path?synthetic=only\r\n"
+    b"Second URL: https://192.0.2.45/private-path?synthetic=secret\r\n"
 )
 
 
@@ -76,6 +77,12 @@ def main():
                 assert dkim["paw_check"]["status"] == "not_evaluated"
                 assert "score" not in out
                 assert any(row["host"] == "example.invalid" for row in out["url_observations"])
+                obs = out["observations"]
+                assert any(item["type"] == "urgency_phrase" and item["markers"] == ["important"]
+                           for item in obs["content"]["items"]), obs["content"]
+                assert any(item["type"] == "ip_in_url" and item["host"] == "192.0.2.45"
+                           for item in obs["urls"]["items"]), obs["urls"]
+                assert "456789" not in repr(obs) and "synthetic=secret" not in repr(out)
                 assert before == hashes(case), "MCP read modified a case artifact"
                 screenshot = os.environ.get("PAW_SYNTHETIC_SCREENSHOT")
                 if screenshot:
@@ -88,6 +95,11 @@ def main():
                         page.goto(f"http://127.0.0.1:{port}")
                         page.get_by_role("button", name="PAW synthetic evidence case", exact=False).click()
                         expect(page.get_by_role("heading", name="PAW synthetic evidence case")).to_be_visible()
+                        expect(page.locator("#content-observations")).to_contain_text("Formulazione urgente")
+                        expect(page.locator("#url-observations")).to_contain_text("192.0.2.45")
+                        expect(page.locator("#url-observations")).not_to_contain_text("private-path")
+                        page.locator("#url-observations summary").first.click()
+                        expect(page.locator("#url-observations code").first).to_contain_text("suspicion_indicators")
                         page.locator("#verify-case").click()
                         expect(page.locator("#case-integrity")).to_have_text("Verificata")
                         page.screenshot(path=screenshot, full_page=True)

@@ -25,6 +25,7 @@ from ..core.job_registry import control_path, case_owner, job_state, controls
 from ..core.dkim_keys import snapshot_key_bundle
 from ..core.index import describe_fingerprint
 from ..core.consumer_views import read_artifact_json, read_artifact_text, assessment_view, ReadBudget
+from ..core.case_observations import extract_observations
 
 @asynccontextmanager
 async def lifespan(application):
@@ -563,7 +564,8 @@ async def get_case_detail(case_id: str):
         if result.get('execution') and result['status'] != 'completed':
             result['execution'] = dict(result['execution'], recorded_status=result['execution'].get('status'), status=result['status'])
         return result
-    headers = artifact(directory/'headers.json', result.setdefault('artifact_errors', {}), budget=budget) or {}
+    headers_artifact = artifact(directory/'headers.json', result.setdefault('artifact_errors', {}), budget=budget)
+    headers = headers_artifact or {}
     result['email'] = {key:headers.get(key) for key in ('subject','from','to','date')}
     files = {'manifest':'manifest.json','score':'report/score.json','origin':'origin.json',
         'mime':'mime_analysis.json','attachments':'attachments.json','coverage':'analysis_coverage.json','authentication':'auth.json','deobfuscation':'deobfuscation_results.json',
@@ -576,6 +578,8 @@ async def get_case_detail(case_id: str):
         if (directory/name).exists():
             result[key] = artifact(directory/name, result.setdefault('artifact_errors', {}),
                                    list if key in {'attachments','url_evidence'} else dict, budget)
+    result['observations'] = extract_observations(headers_artifact, result.get('deobfuscation'),
+        deobfuscation_missing=not (directory/'deobfuscation_results.json').exists())
     result['assessment_view'] = assessment_view(result.get('score'))
     if result.get('execution') and result['status'] != 'completed':
         result['execution'] = dict(result['execution'], recorded_status=result['execution'].get('status'), status=result['status'])
