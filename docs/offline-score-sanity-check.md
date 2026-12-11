@@ -76,3 +76,37 @@ hard negatives (legitimate account notices and commercial spam), separated
 by campaign and time. Report false positives, missed cases and abstentions
 on that set before changing thresholds. No online lookup or external model
 was part of this test.
+
+## Follow-up diagnosis: observation is not a score component
+
+At the same tested revision, [the trace](../paw/core/trace.py) records
+`phishing_analysis` and the schema-v2 auxiliary `ml_score` in
+`headers.json`. These are uncalibrated content observations, not two
+independent assessments. [The case scorer](../paw/core/scoring.py) reads
+the deobfuscation sub-scores but neither of those auxiliary fields.
+A replay of the scorer with both fields removed, performed on a copy
+of one case's data, gave the same component ledger and decision score.
+
+- 29/30 phishing-labeled cases had URLs. The URL analyzer processed 212
+  URL records and recorded 17 structural observations in 14 cases.
+  Its weighted numeric URL field was zero in all 212: the historical
+  numeric path scores transformations and visual heuristics, not every
+  reported structural observation.
+- Text and HTML findings stay descriptive. In the same replay, setting
+  just the URL numeric term to its maximum added 0.075 (0.25 × 0.30),
+  lifting the strict-profile score from 0.05 to 0.125, still far below 0.52.
+  That is sensitivity to the existing calculation, not a suggested weight.
+- The auxiliary content score was nonzero in 26/30 phishing, 23/30 easy
+  ham and 20/30 spam cases. Its tie-adjusted ranking was 0.7511 versus
+  ham and 0.6894 versus spam on these same cohorts. This exploratory
+  result is not validation of a classifier or justification for adding
+  the two overlapping content scores to the aggregate.
+
+The first fix to test is the evidence interface: publish structured
+content observations and URL-indicator provenance to the UI and the
+minimized MCP view, without promoting them to confirmed findings and
+without passing raw mail by default. The present MCP view exports URL
+hosts and status, not those underlying indicators. A scoring change
+should be tested separately on a recent held-out sample, not tuned on
+these 90 messages. This diagnosis did not modify the engine, weights,
+thresholds, or evidence files.
